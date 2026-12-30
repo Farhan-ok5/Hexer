@@ -1,6 +1,6 @@
 use std::{
     fs::File,
-    io::{Read, Write},
+    io::{BufReader, BufWriter, Read, Write},
     path::Path,
 };
 
@@ -12,14 +12,6 @@ fn main() {
     create_output_file(input_path, output_path);
 }
 
-fn write_new_line(output_file: &mut File) {
-    output_file.write_all(&[10u8]).unwrap();
-}
-
-fn write_space(output_file: &mut File) {
-    output_file.write_all(&[32u8]).unwrap();
-}
-
 #[allow(unused)]
 fn create_test_file() {
     let mut file = File::create(Path::new("test")).unwrap();
@@ -29,32 +21,34 @@ fn create_test_file() {
 }
 
 fn create_output_file(input_path: &str, output_path: &str) {
-    let mut input = File::open(input_path).unwrap();
-    let mut output = File::create(output_path).unwrap();
+    let input = File::open(input_path).unwrap();
+    let output = File::create(output_path).unwrap();
 
-    let mut buf = Vec::new();
-    input.read_to_end(&mut buf).unwrap();
+    let mut reader = BufReader::new(input);
+    let mut writer = BufWriter::new(output);
 
-    let mut result = Vec::new();
-    for byte in buf {
-        result.push(format!("{:02X}", byte));
+    let mut chunk = [0u8; 8192];
+    let mut i: usize = 0;
+
+    loop {
+        let bytes_read = reader.read(&mut chunk).unwrap();
+        if bytes_read == 0 {
+            break;
+        }
+
+        for &byte in &chunk[..bytes_read] {
+            if i != 0 && i % 16 == 0 {
+                writer.write_all(b"\n").unwrap();
+            } else if i != 0 && i % 8 == 0 {
+                writer.write_all(b"   ").unwrap();
+            } else if i != 0 {
+                writer.write_all(b" ").unwrap();
+            }
+
+            write!(writer, "{:02X}", byte).unwrap();
+            i += 1;
+        }
     }
 
-    let mut i = 0;
-    for hex in result {
-        if i != 0 && i % 8 == 0 && i % 16 != 0 {
-            write_space(&mut output);
-            write_space(&mut output);
-        } else if i != 0 && i % 16 == 0 {
-            write_new_line(&mut output);
-        }
-        output.write_all(hex.as_bytes()).unwrap();
-
-        i += 1;
-
-        if i % 16 == 0 {
-            continue;
-        }
-        write_space(&mut output);
-    }
+    writer.flush().unwrap();
 }
