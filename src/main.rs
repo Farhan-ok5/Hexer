@@ -66,41 +66,56 @@ fn create_output_file(input_path: &str, output_path: &str) {
 }
 
 fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
-    let f1 = File::open(input1).unwrap();
-    let f2 = File::open(input2).unwrap();
+    let input1_is_my_hex = input1.ends_with(".myHex");
+    let input2_is_my_hex = input2.ends_with(".myHex");
 
-    let mut reader1 = BufReader::new(f1);
-    let mut reader2 = BufReader::new(f2);
-
-    let mut chunk1 = [0u8; 8192];
-    let mut chunk2 = [0u8; 8192];
-
-    let mut result = Vec::new();
-
-    loop {
-        let bytes_read1 = reader1.read(&mut chunk1).unwrap();
-        if bytes_read1 == 0 {
-            break;
-        }
-        let bytes_read2 = reader2.read(&mut chunk2).unwrap();
-        if bytes_read2 == 0 {
-            break;
-        }
-
-        for i in 0..bytes_read1.min(bytes_read2) {
-            result.push(chunk1[i].abs_diff(chunk2[i]));
-        }
+    if input1_is_my_hex != input2_is_my_hex {
+        panic!("Both inputs do not have the same filetype");
     }
 
-    let mut diff = BTreeMap::new();
+    let mut result = Vec::new();
+    let mut diff_map = BTreeMap::new();
+
+    if input1_is_my_hex {
+        let text1 = std::fs::read_to_string(input1).unwrap();
+        let text2 = std::fs::read_to_string(input2).unwrap();
+
+        for (h1, h2) in text1.split_whitespace().zip(text2.split_whitespace()) {
+            let b1 = u8::from_str_radix(h1, 16).unwrap();
+            let b2 = u8::from_str_radix(h2, 16).unwrap();
+
+            let diff = b1.abs_diff(b2);
+            result.push(diff);
+        }
+    } else {
+        let mut reader1 = BufReader::new(File::open(input1).unwrap());
+        let mut reader2 = BufReader::new(File::open(input2).unwrap());
+
+        let mut chunk1 = [0u8; 8192];
+        let mut chunk2 = [0u8; 8192];
+
+        loop {
+            let bytes_read1 = reader1.read(&mut chunk1).unwrap();
+            let bytes_read2 = reader2.read(&mut chunk2).unwrap();
+            let min_read = bytes_read1.min(bytes_read2);
+
+            if min_read == 0 {
+                break;
+            }
+
+            for i in 0..min_read {
+                result.push(chunk1[i].abs_diff(chunk2[i]));
+            }
+        }
+    }
 
     for (i, item) in (0..).zip(result.iter()) {
         if *item != 0 {
-            diff.insert(i, *item);
+            diff_map.insert(i, *item);
         }
     }
 
-    diff
+    diff_map
 }
 
 fn create_diff_file(input1: &str, input2: &str, output_path: &str, view_path: &str) {
