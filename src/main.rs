@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::BTreeMap,
     fs::File,
     io::{BufReader, BufWriter, Read, Write},
     path::Path,
@@ -59,7 +59,7 @@ fn create_output_file(input_path: &str, output_path: &str) {
     writer.flush().unwrap();
 }
 
-fn diff(input1: &str, input2: &str) -> HashMap<u32, u8> {
+fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
     let f1 = File::open(input1).unwrap();
     let f2 = File::open(input2).unwrap();
 
@@ -81,12 +81,12 @@ fn diff(input1: &str, input2: &str) -> HashMap<u32, u8> {
             break;
         }
 
-        for i in 1..bytes_read1.min(bytes_read2) {
-            result.push(chunk1[i] - chunk2[i]);
+        for i in 0..bytes_read1.min(bytes_read2) {
+            result.push(chunk1[i].abs_diff(chunk2[i]));
         }
     }
 
-    let mut diff = HashMap::new();
+    let mut diff = BTreeMap::new();
 
     for (i, item) in (0..).zip(result.iter()) {
         if *item != 0 {
