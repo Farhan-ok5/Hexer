@@ -65,7 +65,7 @@ fn create_output_file(input_path: &str, output_path: &str) {
     writer.flush().unwrap();
 }
 
-fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
+fn diff(input1: &str, input2: &str) -> BTreeMap<usize, u8> {
     let input1_is_my_hex = input1.ends_with(".myHex");
     let input2_is_my_hex = input2.ends_with(".myHex");
 
@@ -73,7 +73,7 @@ fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
         panic!("Both inputs do not have the same filetype");
     }
 
-    let mut result = Vec::new();
+    let mut index = 0usize;
     let mut diff_map = BTreeMap::new();
 
     if input1_is_my_hex {
@@ -84,8 +84,11 @@ fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
             let b1 = u8::from_str_radix(h1, 16).unwrap();
             let b2 = u8::from_str_radix(h2, 16).unwrap();
 
-            let diff = b1.abs_diff(b2);
-            result.push(diff);
+            let d = b1.abs_diff(b2);
+            if d != 0 {
+                diff_map.insert(index, d);
+            }
+            index += 1;
         }
     } else {
         let mut reader1 = BufReader::new(File::open(input1).unwrap());
@@ -104,14 +107,13 @@ fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
             }
 
             for i in 0..min_read {
-                result.push(chunk1[i].abs_diff(chunk2[i]));
+                let d = chunk1[i].abs_diff(chunk2[i]);
+                if d != 0 {
+                    diff_map.insert(index + i, d);
+                }
             }
-        }
-    }
 
-    for (i, item) in (0..).zip(result.iter()) {
-        if *item != 0 {
-            diff_map.insert(i, *item);
+            index += min_read;
         }
     }
 
