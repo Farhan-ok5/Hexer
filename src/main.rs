@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     fs::File,
     io::{BufReader, BufWriter, Read, Write},
     path::Path,
@@ -10,6 +11,11 @@ fn main() {
     let input_path = "input";
     let output_path = "output";
     create_output_file(input_path, output_path);
+
+    let result = diff("output1", "output2");
+    for i in result {
+        println!("Index: {}, Diff: {}", i.0, i.1);
+    }
 }
 
 #[allow(unused)]
@@ -51,4 +57,42 @@ fn create_output_file(input_path: &str, output_path: &str) {
     }
 
     writer.flush().unwrap();
+}
+
+fn diff(input1: &str, input2: &str) -> HashMap<u32, u8> {
+    let f1 = File::open(input1).unwrap();
+    let f2 = File::open(input2).unwrap();
+
+    let mut reader1 = BufReader::new(f1);
+    let mut reader2 = BufReader::new(f2);
+
+    let mut chunk1 = [0u8; 8192];
+    let mut chunk2 = [0u8; 8192];
+
+    let mut result = Vec::new();
+
+    loop {
+        let bytes_read1 = reader1.read(&mut chunk1).unwrap();
+        if bytes_read1 == 0 {
+            break;
+        }
+        let bytes_read2 = reader2.read(&mut chunk2).unwrap();
+        if bytes_read2 == 0 {
+            break;
+        }
+
+        for i in 1..bytes_read1.min(bytes_read2) {
+            result.push(chunk1[i] - chunk2[i]);
+        }
+    }
+
+    let mut diff = HashMap::new();
+
+    for (i, item) in (0..).zip(result.iter()) {
+        if *item != 0 {
+            diff.insert(i, *item);
+        }
+    }
+
+    diff
 }
