@@ -5,19 +5,23 @@ use std::{
     path::Path,
 };
 
+const INPUT: &str = "input.bin";
+const OUTPUT: &str = "output.myHex";
+
+const INPUT1: &str = "input1.myHex";
+const INPUT2: &str = "input2.myHex";
+
 fn main() {
     //create_test_file();
 
-    let input_path = "input";
-    let output_path = "output";
-    create_output_file(input_path, output_path);
+    create_output_file(INPUT, OUTPUT);
 
-    let result = diff("output1", "output2");
+    let result = diff(INPUT1, INPUT2);
     for i in result {
         println!("Index: {}, Diff: {}", i.0, i.1);
     }
 
-    create_diff_file("output1", "output2", "diff", "diff_view");
+    create_diff_file(INPUT1, INPUT2, "diff.bin", "diff_view.myHex");
 }
 
 #[allow(unused)]
@@ -99,36 +103,52 @@ fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
     diff
 }
 
-#[allow(unused)]
 fn create_diff_file(input1: &str, input2: &str, output_path: &str, view_path: &str) {
-    let f1 = File::open(input1).unwrap();
-    let f2 = File::open(input2).unwrap();
-    let output = File::create(output_path).unwrap();
+    let input1_is_my_hex = input1.ends_with(".myHex");
+    let input2_is_my_hex = input2.ends_with(".myHex");
 
-    let mut reader1 = BufReader::new(f1);
-    let mut reader2 = BufReader::new(f2);
+    if input1_is_my_hex != input2_is_my_hex {
+        panic!("Both inputs do not have the same filetype");
+    }
+
+    let output = File::create(output_path).unwrap();
     let mut writer = BufWriter::new(output);
 
-    let mut chunk1 = [0u8; 8192];
-    let mut chunk2 = [0u8; 8192];
+    if input1_is_my_hex {
+        let text1 = std::fs::read_to_string(input1).unwrap();
+        let text2 = std::fs::read_to_string(input2).unwrap();
 
-    loop {
-        let bytes_read1 = reader1.read(&mut chunk1).unwrap();
-        if bytes_read1 == 0 {
-            break;
-        }
-        let bytes_read2 = reader2.read(&mut chunk2).unwrap();
-        if bytes_read2 == 0 {
-            break;
-        }
+        for (h1, h2) in text1.split_whitespace().zip(text2.split_whitespace()) {
+            let b1 = u8::from_str_radix(h1, 16).unwrap();
+            let b2 = u8::from_str_radix(h2, 16).unwrap();
 
-        for i in 0..bytes_read1.min(bytes_read2) {
-            let diff = &[chunk1[i].abs_diff(chunk2[i])];
-            writer.write_all(diff);
+            let diff = b1.abs_diff(b2);
+            writer.write_all(&[diff]).unwrap();
+        }
+    } else {
+        let mut reader1 = BufReader::new(File::open(input1).unwrap());
+        let mut reader2 = BufReader::new(File::open(input2).unwrap());
+
+        let mut chunk1 = [0u8; 8192];
+        let mut chunk2 = [0u8; 8192];
+
+        loop {
+            let bytes_read1 = reader1.read(&mut chunk1).unwrap();
+            let bytes_read2 = reader2.read(&mut chunk2).unwrap();
+            let min_read = bytes_read1.min(bytes_read2);
+
+            if min_read == 0 {
+                break;
+            }
+
+            for i in 0..min_read {
+                let diff = chunk1[i].abs_diff(chunk2[i]);
+                writer.write_all(&[diff]).unwrap();
+            }
         }
     }
 
-    writer.flush();
+    writer.flush().unwrap();
 
     create_output_file(output_path, view_path);
 }
