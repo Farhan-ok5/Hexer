@@ -16,6 +16,8 @@ fn main() {
     for i in result {
         println!("Index: {}, Diff: {}", i.0, i.1);
     }
+
+    create_diff_file("output1", "output2", "diff", "diff_view");
 }
 
 #[allow(unused)]
@@ -95,4 +97,38 @@ fn diff(input1: &str, input2: &str) -> BTreeMap<u32, u8> {
     }
 
     diff
+}
+
+#[allow(unused)]
+fn create_diff_file(input1: &str, input2: &str, output_path: &str, view_path: &str) {
+    let f1 = File::open(input1).unwrap();
+    let f2 = File::open(input2).unwrap();
+    let output = File::create(output_path).unwrap();
+
+    let mut reader1 = BufReader::new(f1);
+    let mut reader2 = BufReader::new(f2);
+    let mut writer = BufWriter::new(output);
+
+    let mut chunk1 = [0u8; 8192];
+    let mut chunk2 = [0u8; 8192];
+
+    loop {
+        let bytes_read1 = reader1.read(&mut chunk1).unwrap();
+        if bytes_read1 == 0 {
+            break;
+        }
+        let bytes_read2 = reader2.read(&mut chunk2).unwrap();
+        if bytes_read2 == 0 {
+            break;
+        }
+
+        for i in 0..bytes_read1.min(bytes_read2) {
+            let diff = &[chunk1[i].abs_diff(chunk2[i])];
+            writer.write_all(diff);
+        }
+    }
+
+    writer.flush();
+
+    create_output_file(output_path, view_path);
 }
